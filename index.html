@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SONAR</title>
+<meta name="description" content="SONAR: residual adaptation of a humanoid behavior foundation model with depth and object-mask perception.">
+<meta property="og:title" content="SONAR: Can We Tune Humanoid Behavior Foundation Models for Dynamic and Contact-Rich Tasks?">
+<meta property="og:image" content="static/img/teaser.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="col">
+    <h1><span class="name">SONAR</span><span class="title">Can We Tune Humanoid Behavior Foundation Models for Dynamic and Contact-Rich Tasks?</span></h1>
+    <p class="expand"><b>S</b>emantic <b>O</b>bject-aware <b>N</b>eural <b>A</b>daptation with <b>R</b>esiduals</p>
+    <p class="venue">Presented at an RSS 2026 Workshop</p>
+
+    <ul class="authors">
+      <li>Mengjie Zhao<sup>*1,2,3</sup></li>
+      <li>Yuxin Chen<sup>*2</sup></li>
+      <li>Shaoting Zhu<sup>1</sup></li>
+      <li>Yu Hong<sup>3</sup></li>
+      <li>Yunshen Wang<sup>3</sup></li>
+      <li>Yicheng Liu<sup>1</sup></li>
+      <li>Xiaoyu Tian<sup>1</sup></li>
+      <li>Baijun Ye<sup>1</sup></li>
+      <li>Baoxiong Jia<sup>3</sup></li>
+      <li>Hang Zhao<sup>1†</sup></li>
+      <li>Siyuan Huang<sup>3†</sup></li>
+      <li>Masayoshi Tomizuka<sup>2†</sup></li>
+    </ul>
+    <ul class="affil">
+      <li><sup>1</sup>IIIS, Tsinghua University</li>
+      <li><sup>2</sup>UC Berkeley</li>
+      <li><sup>3</sup>Beijing Institute for General Artificial Intelligence (BIGAI)</li>
+    </ul>
+    <p class="notes"><sup>*</sup>Equal contribution &nbsp; <sup>†</sup>Corresponding author</p>
+
+    <nav class="links">
+      <a class="btn primary" href="#grasping">▶&nbsp; Videos</a>
+      <a class="btn" href="static/sonar_rss2026ws.pdf">Paper</a>
+      <span class="btn off" aria-disabled="true">Code <span class="soon">soon</span></span>
+      <a class="btn" href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="col">
+    <figure class="teaser">
+      <img src="static/img/teaser.jpg" alt="Unitree G1 leaning on a table (top row) and reaching for a moving tissue box (bottom row)">
+      <figcaption>SONAR adapts a pre-trained humanoid behavior foundation model to contact-rich and dynamic tasks with a lightweight residual module. Top: the robot leans on a table while keeping whole-body balance and environmental contact. Bottom: the robot reaches for a moving object from depth and a dynamic object mask, under a constant reference motion.</figcaption>
+    </figure>
+  </section>
+
+  <section class="col">
+    <h2>Abstract</h2>
+    <p>While behavior foundation models (BFMs) offer a promising paradigm for humanoid whole-body control (WBC), their task-agnostic optimization for general motion tracking and lack of perception limits performance on specialized downstream tasks that require precise contacts, constraint satisfaction, and rapid response to moving objects. To bridge this gap, we present SONAR, a residual adaptation framework that customizes a pre-trained humanoid BFM, equipping it with perception via a lightweight plug-in module. SONAR augments the base policy with depth observations and a dynamic object-of-interest mask, allowing spatial geometry and explicit task semantics to enter the low-level control loop. Conditioned on these semantic-spatial observations, SONAR predicts a residual action superimposed on the original BFM action. By injecting these signals into low-level execution, SONAR enables rapid task-specific corrections without slower high-level feedback. We develop a structured training pipeline combining task-oriented motion augmentation, reinforcement learning, and teacher-student training for dynamic scenarios. We evaluate SONAR on two real-world G1 tasks spanning environmental contact and dynamic reaching. Our framework improves success, contact maintenance, and end-effector tracking precision while preserving the stability and generality of the underlying BFM.</p>
+  </section>
+
+  <section class="col">
+    <h2>Method</h2>
+    <p>SONAR keeps the SONIC controller frozen. At each control step a residual module reads the SONIC motion latent, the SONIC action, robot proprioception, stacked depth images from two cameras and an object-of-interest mask. It predicts a residual action added to the base action, <span class="math">a<sub>t</sub> = a<sub>t</sub><sup>b</sup> + α&nbsp;Δa<sub>t</sub></span>. The base model stays responsible for stable whole-body motion and the residual learns the task-specific correction.</p>
+    <figure>
+      <img src="static/img/fig3_pipeline.jpg" alt="Residual adaptation pipeline: frozen SONIC produces a raw action, SONAR adds a residual action from depth, mask and proprioception">
+      <figcaption><b>Residual adaptation pipeline.</b> The frozen SONIC controller produces a base action from the motion reference and proprioception. SONAR adds a residual pathway conditioned on the SONIC latent, proprioception, stacked depth images and the dynamic object mask.</figcaption>
+    </figure>
+
+    <h3>Depth for geometry, a mask for task semantics</h3>
+    <p>Depth from a head-mounted and a face-mounted camera gives local scene geometry such as tabletops and reachable objects. The mask tells the controller which pixels belong to the object the task refers to. On the robot, GroundingDINO finds the object from a text query once, SiamRPN++ tracks its box at camera rate, and depth clustering inside the box gives the final mask. The high-level system only names the object, and the low-level controller receives a dense mask it can react to at 50&nbsp;Hz.</p>
+    <figure>
+      <img src="static/img/fig2_perception.jpg" alt="Perception pipeline from text query through GroundingDINO and SiamRPN++ to stacked depth and object mask">
+      <figcaption><b>Spatial and semantic observations.</b> A text query initializes the target with GroundingDINO and SiamRPN++ tracks it every step. The tracked box is aligned with the stacked depth image and depth clustering extracts the object mask.</figcaption>
+    </figure>
+
+    <h3>Training</h3>
+    <div class="split">
+      <div>
+        <p>Starting from a few whole-body contact clips, such as leaning on a table, we keep the support and contact structure fixed and resample the manipulation target inside the region the arm can reach and the cameras can see. Inverse kinematics gives the new arm motion. For dynamic reaching we pair a nominal reference, whose target stays fixed, with a drift-corrected reference that follows the moving object.</p>
+        <p>The residual is trained with reinforcement learning on tracking, task and regularization rewards. For dynamic reaching, an auxiliary teacher-student loss pulls the student's arm action toward the action SONIC would take on the drift-corrected reference.</p>
+      </div>
+      <figure>
+        <img src="static/img/fig4_augmentation.jpg" alt="Four panels: source reference, reference augmentation, object drift, teacher reference">
+        <figcaption><b>Data augmentation.</b> Reference augmentation varies the target while keeping the whole-body contact structure. Object drift produces paired nominal and teacher references.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Results</h2>
+    <h3>Customizing the foundation model for environmental contact</h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Task</th><th>Method</th><th>Success ↑</th><th>Contact ↑</th><th>MPJPE (mm) ↓</th><th>Energy (W) ↓</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="2">Bed kneel / climb</td><td>SONIC</td><td>0.07</td><td><b>0.85</b></td><td>221.4</td><td>48.9</td></tr>
+          <tr class="ours"><td>SONAR</td><td><b>0.92</b></td><td>0.76</td><td><b>112.5</b></td><td><b>28.3</b></td></tr>
+          <tr><td rowspan="2">Table lean</td><td>SONIC</td><td><b>1.00</b></td><td>0.15</td><td>98.3</td><td>23.1</td></tr>
+          <tr class="ours"><td>SONAR</td><td><b>1.00</b></td><td><b>0.98</b></td><td><b>52.0</b></td><td><b>12.1</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">Success is the per-rollout completion rate. Contact is the fraction of reference-required support contacts maintained. Energy is the mean actuator mechanical power. On the table, SONIC holds the bent pose with its waist and rarely touches the surface. SONAR leans its weight on the table and halves the energy.</p>
+
+    <h3>Reaching a moving object</h3>
+    <div class="split">
+      <div>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Method</th><th>Success ↑</th><th>EE dist. (m) ↓</th><th>MPJPE (mm) ↓</th></tr></thead>
+            <tbody>
+              <tr><td>SONIC</td><td>0.03</td><td>0.089</td><td>34.5</td></tr>
+              <tr class="ours"><td>SONAR</td><td><b>0.99</b></td><td><b>0.008</b></td><td>34.5</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Held-out stand-reaching drift task. Success means the end-effector closes at least half of the drift-induced gap. SONAR closes the gap with the same body tracking error as SONIC, so the correction stays in the task space.</p>
+      </div>
+      <figure>
+        <img src="static/img/fig5_dynamic_reach.png" alt="Palm-to-object distance over time: SONAR stays near zero while SONIC follows the reference with gaps up to 13 cm">
+        <figcaption><b>Palm-to-object distance on the real robot.</b> When the reference ends about 10&nbsp;cm from the moved object, SONAR closes the gap from perception.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+</main>
+
+<section class="band" id="grasping">
+  <div class="col">
+    <p class="tag">New results · simulation</p>
+    <h2>Physical grasping with the Dex3 hand</h2>
+    <p class="lead-p">We extend SONAR from reaching to grasping in simulation. The same residual now also drives a two-way grasp command for the Dex3 hands, while the base SONIC model still follows a whole-body reference. On the table the robot leans on its left hand and grasps with its right. On the bed it climbs on, reaches with the hand open and closes on the masked object.</p>
+    <p class="small">Each video shows the main view, the head and face depth images the policy sees (with training-time depth noise), the head and face object masks, and a panel with the open or closed state of each hand, the hold state, and the palm distance and speed to the target.</p>
+
+    <h3>Lean on the table, then grasp</h3>
+    <div class="vgrid">
+      <figure><video src="static/videos/table_grasp_1.mp4" controls muted loop playsinline preload="metadata"></video></figure>
+      <figure><video src="static/videos/table_grasp_2.mp4" controls muted loop playsinline preload="metadata"></video></figure>
+    </div>
+
+    <h3>Climb onto the bed, then grasp</h3>
+    <div class="vgrid">
+      <figure><video src="static/videos/bed_grasp_1.mp4" controls muted loop playsinline preload="metadata"></video></figure>
+      <figure><video src="static/videos/bed_grasp_2.mp4" controls muted loop playsinline preload="metadata"></video></figure>
+    </div>
+  </div>
+</section>
+
+<main class="after">
+  <section class="col" id="bibtex">
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button type="button" id="copy">Copy</button>
+<pre id="bibtext">@inproceedings{zhao2026sonar,
+  title     = {Can We Tune Humanoid Behavior Foundation Models for
+               Dynamic and Contact-Rich Tasks?},
+  author    = {Zhao, Mengjie and Chen, Yuxin and Zhu, Shaoting and Hong, Yu and
+               Wang, Yunshen and Liu, Yicheng and Tian, Xiaoyu and Ye, Baijun and
+               Jia, Baoxiong and Zhao, Hang and Huang, Siyuan and Tomizuka, Masayoshi},
+  booktitle = {Robotics: Science and Systems (RSS) Workshop},
+  year      = {2026}
+}</pre>
+    </div>
+  </section>
+</main>
+
+<footer class="col">
+  <p>SONAR · IIIS Tsinghua · UC Berkeley · BIGAI</p>
+</footer>
+
+<script>
+document.getElementById("copy").addEventListener("click", function () {
+  var t = document.getElementById("bibtext").innerText, b = this;
+  var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(t).then(done, function () {
+      var r = document.createRange(); r.selectNodeContents(document.getElementById("bibtext"));
+      var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    });
+  }
+});
+</script>
+</body>
+</html>
